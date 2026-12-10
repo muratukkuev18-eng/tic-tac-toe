@@ -1,0 +1,221 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Крестики-нолики против бота</title>
+
+<style>
+body {
+    background: #17172b;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 25px;
+}
+
+h1 {
+    color: #a78bfa;
+}
+
+#status {
+    font-size: 21px;
+    margin: 25px;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    gap: 10px;
+    justify-content: center;
+}
+
+.cell {
+    width: 100px;
+    height: 100px;
+    background: #292945;
+    border: 2px solid #8b5cf6;
+    border-radius: 15px;
+    color: white;
+    font-size: 50px;
+    cursor: pointer;
+}
+
+.cell:hover {
+    background: #41416b;
+}
+
+button.restart {
+    margin-top: 30px;
+    padding: 15px 30px;
+    background: #8b5cf6;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 18px;
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1>❌ Крестики-нолики ⭕</h1>
+<p>Ты играешь за ❌, бот играет за ⭕</p>
+
+<div id="status">Твой ход!</div>
+
+<div class="board">
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+    <button class="cell"></button>
+</div>
+
+<button class="restart" onclick="restartGame()">
+    🔄 Новая игра
+</button>
+
+<script>
+const cells = document.querySelectorAll(".cell");
+const statusText = document.getElementById("status");
+
+let board = ["", "", "", "", "", "", "", "", ""];
+let gameActive = true;
+
+const human = "❌";
+const bot = "⭕";
+
+const wins = [
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
+];
+
+function getWinner(b) {
+    for (const [a, b1, c] of wins) {
+        if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
+            return b[a];
+        }
+    }
+    return null;
+}
+
+function checkGame() {
+    const winner = getWinner(board);
+
+    if (winner) {
+        statusText.textContent =
+            winner === human ? "🎉 Ты победил!" : "🤖 Бот победил!";
+        gameActive = false;
+        return true;
+    }
+
+    if (!board.includes("")) {
+        statusText.textContent = "🤝 Ничья!";
+        gameActive = false;
+        return true;
+    }
+
+    return false;
+}
+
+function render() {
+    cells.forEach((cell, i) => {
+        cell.textContent = board[i];
+    });
+}
+
+function minimax(b, isBot) {
+    const winner = getWinner(b);
+
+    if (winner === bot) return 10;
+    if (winner === human) return -10;
+    if (!b.includes("")) return 0;
+
+    if (isBot) {
+        let best = -Infinity;
+
+        for (let i = 0; i < 9; i++) {
+            if (b[i] === "") {
+                b[i] = bot;
+                best = Math.max(best, minimax(b, false));
+                b[i] = "";
+            }
+        }
+
+        return best;
+    } else {
+        let best = Infinity;
+
+        for (let i = 0; i < 9; i++) {
+            if (b[i] === "") {
+                b[i] = human;
+                best = Math.min(best, minimax(b, true));
+                b[i] = "";
+            }
+        }
+
+        return best;
+    }
+}
+
+function botMove() {
+    let bestScore = -Infinity;
+    let bestMove = -1;
+
+    for (let i = 0; i < 9; i++) {
+        if (board[i] === "") {
+            board[i] = bot;
+            let score = minimax(board, false);
+            board[i] = "";
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = i;
+            }
+        }
+    }
+
+    if (bestMove !== -1) {
+        board[bestMove] = bot;
+    }
+
+    render();
+
+    if (!checkGame()) {
+        statusText.textContent = "Твой ход! ❌";
+    }
+}
+
+cells.forEach((cell, index) => {
+    cell.addEventListener("click", () => {
+        if (!gameActive || board[index] !== "") return;
+
+        board[index] = human;
+        render();
+
+        if (checkGame()) return;
+
+        statusText.textContent = "🤖 Бот думает...";
+
+        setTimeout(botMove, 400);
+    });
+});
+
+function restartGame() {
+    board = ["", "", "", "", "", "", "", "", ""];
+    gameActive = true;
+    render();
+    statusText.textContent = "Твой ход! ❌";
+}
+</script>
+
+</body>
+</html>
