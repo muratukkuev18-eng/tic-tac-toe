@@ -4,65 +4,94 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Крестики-нолики против бота</title>
+<title>Tic Tac Toe | by Ukkuev</title>
 
 <style>
+* {
+    box-sizing: border-box;
+}
+
 body {
-    background: #17172b;
+    background: #171727;
     color: white;
     font-family: Arial, sans-serif;
-    text-align: center;
-    padding: 25px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 50px 10px 20px;
+}
+
+.author {
+    position: absolute;
+    top: 18px;
+    color: #a78bfa;
+    font-size: 17px;
+    font-weight: bold;
+    letter-spacing: 3px;
 }
 
 h1 {
     color: #a78bfa;
+    text-align: center;
 }
 
 #status {
-    font-size: 21px;
-    margin: 25px;
+    font-size: 20px;
+    margin: 20px;
+    text-align: center;
 }
 
 .board {
     display: grid;
     grid-template-columns: repeat(3, 100px);
     gap: 10px;
-    justify-content: center;
 }
 
 .cell {
     width: 100px;
     height: 100px;
-    background: #292945;
-    border: 2px solid #8b5cf6;
+    background: #292943;
+    border: 2px solid #6254a5;
     border-radius: 15px;
+    font-size: 45px;
+    font-weight: bold;
     color: white;
-    font-size: 50px;
     cursor: pointer;
 }
 
-.cell:hover {
+.cell:disabled {
+    cursor: not-allowed;
+}
+
+.cell:not(:disabled):hover {
     background: #41416b;
 }
 
-button.restart {
-    margin-top: 30px;
-    padding: 15px 30px;
+.restart {
+    margin-top: 25px;
+    padding: 13px 25px;
     background: #8b5cf6;
-    color: white;
     border: none;
-    border-radius: 12px;
-    font-size: 18px;
+    border-radius: 10px;
+    color: white;
+    font-size: 17px;
     cursor: pointer;
+}
+
+.restart:hover {
+    background: #7c3aed;
 }
 </style>
 </head>
 
 <body>
 
+<div class="author">by Ukkuev</div>
+
 <h1>❌ Крестики-нолики ⭕</h1>
-<p>Ты играешь за ❌, бот играет за ⭕</p>
 
 <div id="status">Твой ход!</div>
 
@@ -86,11 +115,9 @@ button.restart {
 const cells = document.querySelectorAll(".cell");
 const statusText = document.getElementById("status");
 
-let board = ["", "", "", "", "", "", "", "", ""];
-let gameActive = true;
-
-const human = "❌";
-const bot = "⭕";
+let board = Array(9).fill("");
+let gameOver = false;
+let botThinking = false;
 
 const wins = [
     [0,1,2], [3,4,5], [6,7,8],
@@ -99,123 +126,163 @@ const wins = [
 ];
 
 function getWinner(b) {
-    for (const [a, b1, c] of wins) {
-        if (b[a] && b[a] === b[b1] && b[a] === b[c]) {
+    for (const [a, c, d] of wins) {
+        if (b[a] && b[a] === b[c] && b[a] === b[d]) {
             return b[a];
         }
     }
     return null;
 }
 
-function checkGame() {
-    const winner = getWinner(board);
-
-    if (winner) {
-        statusText.textContent =
-            winner === human ? "🎉 Ты победил!" : "🤖 Бот победил!";
-        gameActive = false;
-        return true;
-    }
-
-    if (!board.includes("")) {
-        statusText.textContent = "🤝 Ничья!";
-        gameActive = false;
-        return true;
-    }
-
-    return false;
+function isDraw(b) {
+    return b.every(cell => cell !== "") && !getWinner(b);
 }
 
-function render() {
+function lockBoard() {
+    cells.forEach(cell => cell.disabled = true);
+}
+
+function unlockBoard() {
     cells.forEach((cell, i) => {
-        cell.textContent = board[i];
+        cell.disabled = board[i] !== "";
     });
 }
 
-function minimax(b, isBot) {
+// Алгоритм Minimax
+function minimax(b, depth, isMaximizing) {
     const winner = getWinner(b);
 
-    if (winner === bot) return 10;
-    if (winner === human) return -10;
-    if (!b.includes("")) return 0;
+    if (winner === "O") return 10 - depth;
+    if (winner === "X") return depth - 10;
+    if (isDraw(b)) return 0;
 
-    if (isBot) {
-        let best = -Infinity;
+    if (isMaximizing) {
+        let bestScore = -Infinity;
 
         for (let i = 0; i < 9; i++) {
             if (b[i] === "") {
-                b[i] = bot;
-                best = Math.max(best, minimax(b, false));
+                b[i] = "O";
+                let score = minimax(b, depth + 1, false);
                 b[i] = "";
+                bestScore = Math.max(score, bestScore);
             }
         }
 
-        return best;
+        return bestScore;
     } else {
-        let best = Infinity;
+        let bestScore = Infinity;
 
         for (let i = 0; i < 9; i++) {
             if (b[i] === "") {
-                b[i] = human;
-                best = Math.min(best, minimax(b, true));
+                b[i] = "X";
+                let score = minimax(b, depth + 1, true);
                 b[i] = "";
+                bestScore = Math.min(score, bestScore);
             }
         }
 
-        return best;
+        return bestScore;
     }
 }
 
-function botMove() {
+function getBestMove() {
     let bestScore = -Infinity;
-    let bestMove = -1;
+    let bestMoves = [];
 
     for (let i = 0; i < 9; i++) {
         if (board[i] === "") {
-            board[i] = bot;
-            let score = minimax(board, false);
+            board[i] = "O";
+            let score = minimax(board, 0, false);
             board[i] = "";
 
             if (score > bestScore) {
                 bestScore = score;
-                bestMove = i;
+                bestMoves = [i];
+            } else if (score === bestScore) {
+                bestMoves.push(i);
             }
         }
     }
 
-    if (bestMove !== -1) {
-        board[bestMove] = bot;
-    }
-
-    render();
-
-    if (!checkGame()) {
-        statusText.textContent = "Твой ход! ❌";
-    }
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
 
+// Игрок
 cells.forEach((cell, index) => {
     cell.addEventListener("click", () => {
-        if (!gameActive || board[index] !== "") return;
+        if (gameOver || botThinking || board[index] !== "") return;
 
-        board[index] = human;
-        render();
+        board[index] = "X";
+        cell.textContent = "X";
 
-        if (checkGame()) return;
+        if (getWinner(board) === "X") {
+            endGame("🎉 Ты победил!");
+            return;
+        }
 
+        if (isDraw(board)) {
+            endGame("🤝 Ничья!");
+            return;
+        }
+
+        botThinking = true;
+        lockBoard();
         statusText.textContent = "🤖 Бот думает...";
 
-        setTimeout(botMove, 400);
+        setTimeout(botMove, 1000);
     });
 });
 
+// Бот
+function botMove() {
+    const move = getBestMove();
+
+    if (move === undefined) {
+        endGame("🤝 Ничья!");
+        return;
+    }
+
+    board[move] = "O";
+    cells[move].textContent = "O";
+
+    if (getWinner(board) === "O") {
+        endGame("🤖 Бот победил!");
+        return;
+    }
+
+    if (isDraw(board)) {
+        endGame("🤝 Ничья!");
+        return;
+    }
+
+    botThinking = false;
+    statusText.textContent = "Твой ход!";
+    unlockBoard();
+}
+
+// Конец игры
+function endGame(message) {
+    gameOver = true;
+    botThinking = false;
+    lockBoard();
+    statusText.textContent = message;
+}
+
+// Перезапуск
 function restartGame() {
-    board = ["", "", "", "", "", "", "", "", ""];
-    gameActive = true;
-    render();
-    statusText.textContent = "Твой ход! ❌";
+    board = Array(9).fill("");
+    gameOver = false;
+    botThinking = false;
+
+    cells.forEach(cell => {
+        cell.textContent = "";
+        cell.disabled = false;
+    });
+
+    statusText.textContent = "Твой ход!";
 }
 </script>
 
 </body>
 </html>
+
